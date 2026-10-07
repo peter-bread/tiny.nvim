@@ -227,6 +227,15 @@ local plugins = {
 
   -- Sane LSP configurations
   "github:neovim/nvim-lspconfig", -- data only
+
+  {
+    src = "github:neogitorg/neogit",
+    config = function()
+      require "neogit" .setup {
+        treesitter_diff_highlight = true,
+      }
+    end,
+  }
 }
 
 if vim.env.TINY_NVIM_CI == "1" then
