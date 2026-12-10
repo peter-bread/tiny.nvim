@@ -271,6 +271,7 @@ function M.setup(plugins, opts)
   local specs = resolve_specs(plugins, config.host_prefixes)
 
   if config.do_init then
+    ---@diagnostic disable-next-line: access-invisible I think emmylua is getting confused.
     vim.iter(specs):each(function(spec)
       if spec.init and type(spec.init) == "function" then
         spec.init()
