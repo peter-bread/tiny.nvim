@@ -232,6 +232,7 @@ local plugins = {
     config = function()
       require "neogit" .setup {
         treesitter_diff_highlight = true,
+        graph_style = "kitty",
       }
     end,
   }
