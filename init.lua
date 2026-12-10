@@ -221,7 +221,7 @@ local plugins = {
   -- Treesitter
   {
     src = "github:nvim-treesitter/nvim-treesitter",
-    build = function() require "nvim-treesitter" .update "all" end
+    build = function() require "nvim-treesitter" .update "all" end,
     -- build = ":TSUpdate",
   },
 
