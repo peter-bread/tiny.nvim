@@ -1,5 +1,6 @@
 .env
 .mise.local.toml
+mise.local.toml
 
 .nvim.lua
 .nvim/
