@@ -182,13 +182,27 @@ local plugins = {
             NeogitDiffDeleteHighlight = {                 bg = gh.del_bg                     },
             NeogitDiffDeleteCursor    = {                 bg = gh.del_cursor_bg, bold = true },
             NeogitDiffDeleteInline    = {                 bg = gh.del_inline_bg, bold = true },
+
+            -- NeogitDiffContextCursor   = { bold = true },
+          }
+
+          -- https://github.com/rebelot/kanagawa.nvim/blob/master/lua/lualine/themes/kanagawa.lua
+          local statusline = {
+            StatusLineNormal    = { bg = theme.syn.fun,       fg = theme.ui.bg_m3   },
+            -- StatusLineNormalInverted = { fg = theme.syn.fun,       bg = theme.ui.bg_m3   },
+            StatusLineInsert    = { bg = theme.diag.ok,       fg = theme.ui.bg      },
+            StatusLineCommand   = { bg = theme.syn.operator,  fg = theme.ui.bg      },
+            StatusLineVisual    = { bg = theme.syn.keyword,   fg = theme.ui.bg      },
+            StatusLineReplace   = { bg = theme.syn.constant,  fg = theme.ui.bg      },
+            StatusLineInactive  = { bg = theme.ui.bg_m3,      fg = theme.ui.fg_dim  },
           }
 
           return vim.tbl_extend(
             "force",
             {},
             dark_popup_menus,
-            neogit_diff
+            neogit_diff,
+            statusline
           )
         end,
       }
@@ -369,3 +383,6 @@ vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Focus right pane" })
 
 vim.keymap.set("n", "<leader>-", "<C-w>s", { desc = "Split below" })
 vim.keymap.set("n", "<leader>|", "<C-w>v", { desc = "Split right" })
+
+vim.o.statusline      = "%{%v:lua.require'tiny.statusline'.render()%}"
+vim.o.showmode        = false
