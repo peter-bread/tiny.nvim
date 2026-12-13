@@ -15,7 +15,7 @@
 
 local M = {}
 
-local mode = require "tiny.mode" .statusline_component()
+local mode = require "tiny.mode" .statusline_component
 
 ---@type tiny.stl.Component
 local file = {
@@ -65,18 +65,33 @@ local function component(c)
     .. (c.optional and "%(" or "") .. (" "):rep(c.lpad or 0) .. c.val .. (" "):rep(c.rpad or 0) .. (c.optional and "%)" or "")
 end
 
----@param css tiny.stl.Component[][]
+---@param css (tiny.stl.Component)[][]
 local function components_to_string(css)
-  ---@param cs tiny.stl.Component[]
   return vim.iter(css):map(function(cs)
     return vim.iter(cs):map(component):join("")
   end):join("%=")
 end
 
+-- TODO: Don't use these -- don't want unnecessary coupling
+-- ---@param c tiny.stl.Component | fun():tiny.stl.Component
+-- ---@return string
+-- local function component2(c)
+--   if type(c) == "function" then c = c() end
+--   return component(c)
+-- end
+--
+-- ---@param css (tiny.stl.Component | fun():tiny.stl.Component)[][]
+-- local function components_to_string2(css)
+--   return vim.iter(css):map(function(cs)
+--     return vim.iter(cs):map(component2):join("")
+--   end):join("%=")
+-- end
+
 M.render = function()
   local active_win = vim.api.nvim_get_current_win()
   local status_win = tonumber(vim.g.actual_curwin or -1)
 
+  -- TODO: Factor this out into a declarative table too
   if status_win ~= active_win then
     local loc_inactive = vim.deepcopy(loc)
     loc_inactive.hl = "StatusLineNC"
@@ -87,7 +102,7 @@ M.render = function()
 
   return components_to_string {
     {
-      mode,
+      mode(),
       file,
       extra_file,
       exit_code,
