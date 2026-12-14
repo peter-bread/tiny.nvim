@@ -16,13 +16,17 @@
 
 vim.cmd("source init.lua")
 
+local library = vim.api.nvim_get_runtime_file("", true)
+
+-- Modify library if required here
+
 vim.lsp.config("emmylua_ls", {
   settings = {
     emmylua = {
       runtime = { version = "LuaJIT" },
       diagnostics = { globals = { "vim" } },
       workspace = {
-        library = vim.api.nvim_get_runtime_file("", true),
+        library = library
       },
     },
   },
