@@ -136,7 +136,7 @@ local function register_build_commands(specs)
   vim.validate("specs", specs, vim.islist)
 
   vim.iter(specs)
-    :filter(function(spec) return spec.build end)
+    :filter(function(spec) return spec.build ~= nil end)
     :map(function(spec) return extract_name_from_spec(spec), spec.build end)
     :each(register_build_command)
 end
