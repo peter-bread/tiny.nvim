@@ -1,7 +1,7 @@
 {
   "plugins": {
     "fff": {
-      "rev": "00999514be020a3b5236131849c85206681cbf72",
+      "rev": "da8cb34f65b434e052ba008011d550e750dbd044",
       "src": "https://github.com/dmtrKovalenko/fff"
     },
     "kanagawa.nvim": {
@@ -9,11 +9,11 @@
       "src": "https://github.com/rebelot/kanagawa.nvim"
     },
     "neogit": {
-      "rev": "cfc6900807fdd7b0da77dfdb4ecba8a3cb06ed9e",
+      "rev": "d2e984a303db33cf8575201b6a96e29bf757bbcf",
       "src": "https://github.com/neogitorg/neogit"
     },
     "nvim-lspconfig": {
-      "rev": "6b6f65de414c5e5962ce4f68e2a73bb4affcf334",
+      "rev": "6e6b6d1c762fb8c1ea0af1029c87103e65141922",
       "src": "https://github.com/neovim/nvim-lspconfig"
     },
     "nvim-treesitter": {
