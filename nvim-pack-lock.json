@@ -1,7 +1,7 @@
 {
   "plugins": {
     "fff": {
-      "rev": "31eee1e8116c0f73f5364d629fa451db6ae185c6",
+      "rev": "3a8d621eaaa938c72724d9b9c280cf9bbb749c0b",
       "src": "https://github.com/dmtrKovalenko/fff"
     },
     "kanagawa.nvim": {
