@@ -93,7 +93,7 @@ local colors = {
   ["terminal"]  = "Command",
 }
 
----@return tiny.stl.Component
+---@return tiny.statusline.Component
 function M.statusline_component()
   local raw_mode = vim.api.nvim_get_mode().mode
   local mode = modes[raw_mode]

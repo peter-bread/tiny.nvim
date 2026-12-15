@@ -384,5 +384,48 @@ vim.keymap.set("n", "<C-l>", "<C-w>l", { desc = "Focus right pane" })
 vim.keymap.set("n", "<leader>-", "<C-w>s", { desc = "Split below" })
 vim.keymap.set("n", "<leader>|", "<C-w>v", { desc = "Split right" })
 
+require "tiny.statusline" .setup {
+  active = {
+    -- Left
+    {
+      require "tiny.statusline" .components.mode(),
+      require "tiny.statusline" .components.file(),
+      require "tiny.statusline" .components.extra_file(),
+      require "tiny.statusline" .components.exit_code(),
+    },
+    -- Right
+    {
+      require "tiny.statusline" .components.diagnostics(),
+      require "tiny.statusline" .components.ft(),
+      require "tiny.statusline" .components.loc(),
+    },
+  },
+
+  inactive = {
+    -- Left
+    {
+      {
+        val = "[Inactive] %f",
+        hl = "StatusLineNC",
+      },
+    },
+    -- Right
+    -- TODO: Add a `to_inactive` method that copies a component but forces the hl to be StatusLineNC.
+    {
+      {
+        val = "%y",
+        lpad = 1,
+        hl = "StatusLineNC",
+      },
+      {
+        val = "[%l:%c | %P]",
+        lpad = 1,
+        rpad = 1,
+        hl = "StatusLineNC",
+      },
+    },
+  },
+}
+
 vim.o.statusline      = "%{%v:lua.require'tiny.statusline'.render()%}"
 vim.o.showmode        = false

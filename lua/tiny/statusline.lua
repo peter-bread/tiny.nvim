@@ -4,115 +4,145 @@
 -- vim.ui.progress_status()) or '''' ')} %)%{% luaeval('(package.loaded[''vim.diagnostic''] and next(vim.diagnostic.count(0))
 -- and vim.diagnostic.status() .. '' '') or '''' ') %}%(%k %)%{% &ruler ? &rulerformat : '' %}
 
----@class tiny.stl.Component
+---@class tiny.statusline.Component
 ---@field val string
 ---@field hl? string
 ---@field lpad? integer
 ---@field rpad? integer
 ---@field optional? boolean
 
--- TODO: Refactor this into it's own customisable library/plugin
+-- TODO: Refactor this into it's own customisable library/plugin (partially addressed now it has an iffy setup function)
+
+-- If a component is a function, it is re-evaluated on every render.
+-- If a component is a table, it is static.
 
 local M = {}
 
-local mode = require "tiny.mode" .statusline_component
+---Preset components
+-- TODO: Due to the padding, you can't really put some of these in certain orders. This needs to be fixed.
+M.components = {}
 
----@type tiny.stl.Component
-local file = {
-  val = "%f",
-  lpad = 1,
-}
+---@return fun():tiny.statusline.Component
+M.components.mode = function()
+  return require "tiny.mode" .statusline_component
+end
 
----@type tiny.stl.Component
-local extra_file = {
-  val = "%h%w%m%r",
-  lpad = 1,
-  optional = true,
-}
+---@return tiny.statusline.Component
+M.components.file = function()
+  return {
+    val = "%f",
+    lpad = 1,
+  }
+end
+
+---@return tiny.statusline.Component
+M.components.extra_file = function()
+  return {
+    val = "%h%w%m%r",
+    lpad = 1,
+    optional = true,
+  }
+end
 
 -- TODO: Extract this into its own component function (like mode) to apply different highlight groups based on exit code
 -- i.e. 0 should be green/blue, anything else should be red.
----@type tiny.stl.Component
-local exit_code = {
+---@return tiny.statusline.Component
+M.components.exit_code = function()
+  return {
   val = "%{ v:lua.require('vim._core.util').term_exitcode() }",
   lpad = 1, -- make this 0 to be like default
   optional = true,
-}
+  }
+end
 
----@type tiny.stl.Component
-local loc = {
-  val = "%l:%c | %P",
-  lpad = 1,
-  rpad = 1,
-}
+---@return tiny.statusline.Component
+M.components.loc = function()
+  return {
+    -- val = "%l:%c | %P",
+    val = "[%l:%c | %P]",
+    lpad = 1,
+    rpad = 1,
+  }
+end
 
----@type tiny.stl.Component
-local diagnostics = {
-  val = "%{% v:lua.vim.diagnostic.status() %}",
-  optional = true,
-}
+---@return tiny.statusline.Component
+M.components.diagnostics = function()
+  return {
+    val = "%{% v:lua.vim.diagnostic.status() %}",
+    optional = true,
+  }
+end
 
----@type tiny.stl.Component
-local ft = {
-  val = "%y",
-  lpad = 1,
-}
+---@return tiny.statusline.Component
+M.components.ft = function()
+  return {
+    val = "%y",
+    lpad = 1,
+  }
+end
 
----@param c tiny.stl.Component
+---@param c tiny.statusline.Component
 ---@return string
 local function component(c)
   return "%#" .. (c.hl or "StatusLine") .. "#"
     .. (c.optional and "%(" or "") .. (" "):rep(c.lpad or 0) .. c.val .. (" "):rep(c.rpad or 0) .. (c.optional and "%)" or "")
 end
 
----@param css (tiny.stl.Component)[][]
+---@param css (tiny.statusline.Component)[][]
+---@return string
 local function components_to_string(css)
   return vim.iter(css):map(function(cs)
     return vim.iter(cs):map(component):join("")
   end):join("%=")
 end
 
--- TODO: Don't use these -- don't want unnecessary coupling
--- ---@param c tiny.stl.Component | fun():tiny.stl.Component
--- ---@return string
--- local function component2(c)
---   if type(c) == "function" then c = c() end
---   return component(c)
--- end
---
--- ---@param css (tiny.stl.Component | fun():tiny.stl.Component)[][]
--- local function components_to_string2(css)
---   return vim.iter(css):map(function(cs)
---     return vim.iter(cs):map(component2):join("")
---   end):join("%=")
--- end
-
-M.render = function()
+---@return boolean
+local function is_active()
   local active_win = vim.api.nvim_get_current_win()
   local status_win = tonumber(vim.g.actual_curwin or -1)
+  return status_win == active_win
+end
 
-  -- TODO: Factor this out into a declarative table too
-  if status_win ~= active_win then
-    local loc_inactive = vim.deepcopy(loc)
-    loc_inactive.hl = "StatusLineNC"
-    local ft_inactive = vim.deepcopy(ft)
-    ft_inactive.hl = "StatusLineNC"
-    return "[Inactive] %f %=" .. component(ft_inactive) .. component(loc_inactive)
+---@param c tiny.statusline.Component | fun():tiny.statusline.Component
+---@return tiny.statusline.Component
+local function resolve_component(c)
+  if type(c) == "function" then
+    return c()
+  else
+    return c
   end
+end
 
-  return components_to_string {
-    {
-      mode(),
-      file,
-      extra_file,
-      exit_code,
-    },
-    {
-      diagnostics,
-      ft, -- "%{% &ft %}"
-      loc,
-    },
-  }
+---@param css (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+---@return tiny.statusline.Component[][]
+local function resolve_components(css)
+  return vim.iter(css):map(function(cs)
+    return vim.iter(cs):map(resolve_component):totable()
+  end):totable()
+end
+
+local Config = {
+  ---@type (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+  active = {},
+
+  ---@type (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+  inactive = {},
+}
+
+M.render = function()
+  local components = resolve_components(is_active() and Config.active or Config.inactive)
+  return components_to_string(components)
+end
+
+
+---@class tiny.statusline.Opts
+---@field active? (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+---@field inactive? (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+
+---@param opts tiny.statusline.Opts
+M.setup = function(opts)
+  Config.active = opts.active or {}
+  Config.inactive = opts.inactive or {}
 end
 
 return M
