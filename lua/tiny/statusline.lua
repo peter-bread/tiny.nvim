@@ -4,7 +4,7 @@
 -- vim.ui.progress_status()) or '''' ')} %)%{% luaeval('(package.loaded[''vim.diagnostic''] and next(vim.diagnostic.count(0))
 -- and vim.diagnostic.status() .. '' '') or '''' ') %}%(%k %)%{% &ruler ? &rulerformat : '' %}
 
----@class tiny.statusline.Component
+---@class tiny.statusline.ComponentOpts
 ---@field val string
 ---@field hl? string
 ---@field lpad? integer
@@ -16,7 +16,60 @@
 -- If a component is a function, it is re-evaluated on every render.
 -- If a component is a table, it is static.
 
+---@class tiny.statusline.Component : tiny.statusline.ComponentOpts
+local Component = {}
+
+local ComponentMeta = {
+  __index = Component,
+}
+
+---@param opts tiny.statusline.ComponentOpts
+---@return tiny.statusline.Component
+function Component.new(opts)
+  return setmetatable(vim.tbl_extend("force", {}, opts), ComponentMeta)
+end
+
+---@param hl string
+function Component:set_hl(hl)
+  self.hl = hl
+  return self
+end
+
+---@param n integer
+function Component:set_lpad(n)
+  self.lpad = n
+  return self
+end
+
+---@param n integer
+function Component:set_rpad(n)
+  self.rpad = n
+  return self
+end
+
+---@param optional boolean
+function Component:set_optional(optional)
+  self.optional = optional
+  return self
+end
+
+function Component:toggle_optional()
+  self.optional = self.optional and false or true
+  return self
+end
+
+---Sets `hl` to `StatusLineNC`.
+---
+---See `:h hl-StatusLineNC`.
+---@return tiny.statusline.Component
+function Component:to_inactive()
+  return self:set_hl("StatusLineNC")
+end
+
 local M = {}
+
+---Component builder.
+M.Component = Component
 
 ---Preset components
 -- TODO: Due to the padding, you can't really put some of these in certain orders. This needs to be fixed.
@@ -29,7 +82,7 @@ end
 
 ---@return tiny.statusline.Component
 M.components.file = function()
-  return {
+  return Component.new {
     val = "%f",
     lpad = 1,
   }
@@ -37,7 +90,7 @@ end
 
 ---@return tiny.statusline.Component
 M.components.extra_file = function()
-  return {
+  return Component.new {
     val = "%h%w%m%r",
     lpad = 1,
     optional = true,
@@ -48,7 +101,7 @@ end
 -- i.e. 0 should be green/blue, anything else should be red.
 ---@return tiny.statusline.Component
 M.components.exit_code = function()
-  return {
+  return Component.new {
   val = "%{ v:lua.require('vim._core.util').term_exitcode() }",
   lpad = 1, -- make this 0 to be like default
   optional = true,
@@ -57,7 +110,7 @@ end
 
 ---@return tiny.statusline.Component
 M.components.loc = function()
-  return {
+  return Component.new {
     -- val = "%l:%c | %P",
     val = "[%l:%c | %P]",
     lpad = 1,
@@ -67,7 +120,7 @@ end
 
 ---@return tiny.statusline.Component
 M.components.diagnostics = function()
-  return {
+  return Component.new {
     val = "%{% v:lua.vim.diagnostic.status() %}",
     optional = true,
   }
@@ -75,10 +128,18 @@ end
 
 ---@return tiny.statusline.Component
 M.components.ft = function()
-  return {
+  return Component.new {
     val = "%y",
     lpad = 1,
   }
+end
+
+---@return tiny.statusline.Component
+M.components.inactive = function()
+  return Component.new {
+    val = "[Inactive]",
+  }
+  :to_inactive()
 end
 
 ---@param c tiny.statusline.Component
@@ -144,6 +205,7 @@ M.setup = function(opts)
   Config.active = opts.active or {}
   Config.inactive = opts.inactive or {}
 
+  -- TODO: Handle laststatus = 3
   -- TODO: Set statusline here
   -- vim.o.statusline  = "%{%v:lua.require'tiny.statusline'.render()%}"
 end

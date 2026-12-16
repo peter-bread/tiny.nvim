@@ -98,12 +98,8 @@ function M.statusline_component()
   local raw_mode = vim.api.nvim_get_mode().mode
   local mode = modes[raw_mode]
   local hl = "StatusLine" .. colors[mode]
-  return {
-    val = mode,
-    hl = hl,
-    lpad = 1,
-    rpad = 1,
-  }
+  local Component = require "tiny.statusline" .Component
+  return Component.new { val = mode }:set_hl(hl):set_lpad(1):set_rpad(1)
 end
 
 return M
