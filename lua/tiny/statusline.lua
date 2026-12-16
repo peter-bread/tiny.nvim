@@ -143,6 +143,9 @@ end
 M.setup = function(opts)
   Config.active = opts.active or {}
   Config.inactive = opts.inactive or {}
+
+  -- TODO: Set statusline here
+  -- vim.o.statusline  = "%{%v:lua.require'tiny.statusline'.render()%}"
 end
 
 return M

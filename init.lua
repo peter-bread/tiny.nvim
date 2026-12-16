@@ -427,5 +427,6 @@ require "tiny.statusline" .setup {
   },
 }
 
+-- TODO: Let statusline#setup set the statusline
 vim.o.statusline      = "%{%v:lua.require'tiny.statusline'.render()%}"
 vim.o.showmode        = false
