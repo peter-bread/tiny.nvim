@@ -66,6 +66,17 @@ function Component:to_inactive()
   return self:set_hl("StatusLineNC")
 end
 
+---Modify a component.
+---
+---WARNING: This is an experimental feature.
+---@param fn fun(component: tiny.statusline.Component)
+---@return tiny.statusline.Component
+---@private
+function Component:modify(fn)
+  fn(self)
+  return self
+end
+
 local M = {}
 
 ---Component builder.
