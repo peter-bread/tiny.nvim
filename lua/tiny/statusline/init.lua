@@ -4,7 +4,7 @@
 -- vim.ui.progress_status()) or '''' ')} %)%{% luaeval('(package.loaded[''vim.diagnostic''] and next(vim.diagnostic.count(0))
 -- and vim.diagnostic.status() .. '' '') or '''' ') %}%(%k %)%{% &ruler ? &rulerformat : '' %}
 
----@class tiny.statusline.ComponentOpts
+---@class tiny.statusline.Component.Opts
 ---@field val string
 ---@field hl? string
 ---@field lpad? integer
@@ -16,17 +16,13 @@
 -- If a component is a function, it is re-evaluated on every render.
 -- If a component is a table, it is static.
 
----@class tiny.statusline.Component : tiny.statusline.ComponentOpts
+---@class tiny.statusline.Component : tiny.statusline.Component.Opts
 local Component = {}
 
-local ComponentMeta = {
-  __index = Component,
-}
-
----@param opts tiny.statusline.ComponentOpts
+---@param opts tiny.statusline.Component.Opts
 ---@return tiny.statusline.Component
 function Component.new(opts)
-  return setmetatable(vim.tbl_extend("force", {}, opts), ComponentMeta)
+  return setmetatable(vim.tbl_extend("force", {}, opts), { __index = Component })
 end
 
 ---@param hl string
@@ -180,9 +176,8 @@ end
 local function resolve_component(c)
   if type(c) == "function" then
     return c()
-  else
-    return c
   end
+  return c
 end
 
 ---@param css (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
