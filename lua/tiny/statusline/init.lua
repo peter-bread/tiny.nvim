@@ -131,9 +131,9 @@ end
 ---@return tiny.statusline.Component
 M.components.exit_code = function()
   return Component.new {
-  val = "%{ v:lua.require('vim._core.util').term_exitcode() }",
-  lpad = 1, -- make this 0 to be like default
-  optional = true,
+    val = "%{ v:lua.require('vim._core.util').term_exitcode() }",
+    lpad = 1, -- make this 0 to be like default
+    optional = true,
   }
 end
 
