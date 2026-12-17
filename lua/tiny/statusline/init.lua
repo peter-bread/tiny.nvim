@@ -181,16 +181,23 @@ M.components.padding = function(n)
 end
 
 ---@return string
-local function component(c)
-  return "%#" .. (c.hl or "StatusLine") .. "#"
-    .. (c.optional and "%(" or "") .. (" "):rep(c.lpad or 0) .. c.val .. (" "):rep(c.rpad or 0) .. (c.optional and "%)" or "")
+---@private
+function Component:render()
+  return table.concat {
+    "%#" .. (self.hl or "StatusLine") .. "#",
+    self.optional and "%(" or "",
+    (" "):rep(self.lpad or 0),
+    self.val,
+    (" "):rep(self.rpad or 0),
+    self.optional and "%)" or "",
+  }
 end
 
 ---@param css (tiny.statusline.Component)[][]
 ---@return string
-local function components_to_string(css)
+local function render_components(css)
   return vim.iter(css):map(function(cs)
-    return vim.iter(cs):map(component):join("")
+    return vim.iter(cs):map(Component.render):join("")
   end):join("%=")
 end
 
@@ -228,7 +235,7 @@ local Config = {
 
 M.render = function()
   local components = resolve_components(is_active() and Config.active or Config.inactive)
-  return components_to_string(components)
+  return render_components(components)
 end
 
 
