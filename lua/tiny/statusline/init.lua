@@ -171,7 +171,15 @@ M.components.inactive = function()
   :to_inactive()
 end
 
----@param c tiny.statusline.Component
+---@param n integer
+---@return tiny.statusline.Component
+---@private Experimental
+M.components.padding = function(n)
+  return Component.new {
+    val = (" "):rep(n)
+  }
+end
+
 ---@return string
 local function component(c)
   return "%#" .. (c.hl or "StatusLine") .. "#"
