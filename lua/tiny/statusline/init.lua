@@ -67,7 +67,7 @@ end
 ---WARNING: This is an experimental feature.
 ---@param fn fun(component: tiny.statusline.Component)
 ---@return tiny.statusline.Component
----@private
+---@private Experimental
 function Component:modify(fn)
   fn(self)
   return self
