@@ -84,7 +84,29 @@ M.components = {}
 
 ---@return fun():tiny.statusline.Component
 M.components.mode = function()
-  return require "tiny.mode" .statusline_component
+  -- TODO: Ensure that tiny.mode is available at this point.
+  -- If it is not available, should we:
+  --  a. error now
+  --  b. return a default, error component
+
+  -- return function()
+  --   return Component.new {
+  --     val = "INVALID MODE",
+  --     hl = "ErrorMsg",
+  --   }
+  -- end
+
+  local Mode = require "tiny.mode"
+
+  return function()
+    local mode = Mode.get_mode_info()
+    return Component.new {
+      val = mode.mode,
+      hl = mode.hl,
+      lpad = 1,
+      rpad = 1,
+    }
+  end
 end
 
 ---@return tiny.statusline.Component
