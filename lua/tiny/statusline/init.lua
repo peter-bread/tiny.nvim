@@ -22,9 +22,13 @@
 ---| tiny.statusline.Component.Opts
 ---| tiny.statusline.Component.Provider
 
+---@class tiny.statusline.Component.Internal
+---@field provider? tiny.statusline.Component.Provider
+---@field modifiers fun(component: tiny.statusline.Component)[]
+
 ---@class tiny.statusline.Component : tiny.statusline.Component.Opts
----@field private _provider? tiny.statusline.Component.Provider
----@field private _modifiers fun(component: tiny.statusline.Component)[]
+---@field private _opts tiny.statusline.Component.Opts
+---@field private _internal tiny.statusline.Component.Internal
 local Component = {}
 
 ---@param source tiny.statusline.Component.Source
@@ -40,12 +44,23 @@ function Component.new(source)
     opts = source
   end
 
-  ---@type tiny.statusline.Component
-  local this = vim.tbl_extend("force", {}, opts)
-  this._provider = provider
-  this._modifiers = {}
-
-  return setmetatable(this, { __index = Component })
+  return setmetatable({
+    _opts = vim.tbl_extend("force", {}, opts or {}),
+    _internal = {
+      provider = provider,
+      modifiers = {}
+    },
+  }, {
+    __index = function(self, key)
+      return rawget(Component, key) or self._opts[key]
+    end,
+    __new_index = function(self, key, value)
+      if key == "_opts" or key == "_internal" then
+        rawset(self, key, value)
+      else
+        self._opts[key] = value
+      end
+    end})
 end
 
 
@@ -53,8 +68,8 @@ end
 ---@param fn fun(component: tiny.statusline.Component)
 ---@return tiny.statusline.Component
 function Component:modify(fn)
-  if self._provider then
-    table.insert(self._modifiers, fn)
+  if self._internal.provider then
+    table.insert(self._internal.modifiers, fn)
   else
     fn(self)
   end
@@ -108,31 +123,33 @@ function Component:to_inactive()
   return self:set_hl("StatusLineNC")
 end
 
+---@return tiny.statusline.Component
+---@private
 function Component:resolve()
-  if not self._provider then
+  local internal = self._internal
+
+  if not internal.provider then
     return self
   end
 
-  local opts = {}
-
-  for k, v in pairs(self) do
-    if k ~= "_provider" and k ~= "_modifiers" then
-      opts[k] = v
-    end
-  end
-
   ---@type tiny.statusline.Component.Opts
-  opts = vim.tbl_extend("force", opts, self._provider())
+  local opts = vim.tbl_extend(
+    "force",
+    {},
+    self._opts,
+    internal.provider()
+  )
 
   local component = Component.new(opts)
 
-  for _, fn in ipairs(self._modifiers) do
+  for _, fn in ipairs(internal.modifiers) do
     fn(component)
   end
 
   return component
 end
 
+---@class tiny.statusline
 local M = {}
 
 ---Component builder.
@@ -140,6 +157,7 @@ M.Component = Component
 
 ---Preset components
 -- TODO: Due to the padding, you can't really put some of these in certain orders. This needs to be fixed.
+-- ---@type table<string, fun(...):tiny.statusline.Component>
 M.components = {}
 
 M.components.mode = function()
@@ -169,21 +187,6 @@ M.components.mode = function()
     }
   end)
 end
-
--- ---@return fun():tiny.statusline.Component
--- M.components.mode = function()
---   local Mode = require "tiny.mode"
---
---   return function()
---     local mode = Mode.get_mode_info()
---     return Component.new {
---       val = mode.mode,
---       hl = mode.hl,
---       lpad = 1,
---       rpad = 1,
---     }
---   end
--- end
 
 ---@return tiny.statusline.Component
 M.components.file = function()
