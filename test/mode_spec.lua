@@ -19,8 +19,8 @@ t.before_each(function()
   end)
 end)
 
-describe("mode module", function()
-  it("gets mode in normal mode", function()
+describe("tiny.mode", function()
+  it("get_mode_info works in normal mode", function()
     local mode = n.exec_lua(function()
       local Mode = require "tiny.mode"
       return Mode.get_mode_info()
@@ -29,7 +29,7 @@ describe("mode module", function()
     t.eq("normal", mode.mode)
   end)
 
-  it("gets mode in insert mode", function()
+  it("get_mode_info works in insert mode", function()
     n.feed("i")
     n.poke_eventloop()
 
