@@ -4,6 +4,11 @@
 -- vim.ui.progress_status()) or '''' ')} %)%{% luaeval('(package.loaded[''vim.diagnostic''] and next(vim.diagnostic.count(0))
 -- and vim.diagnostic.status() .. '' '') or '''' ') %}%(%k %)%{% &ruler ? &rulerformat : '' %}
 
+-- TODO: Refactor this into it's own customisable library/plugin (partially addressed now it has an iffy setup function)
+
+-- If a component is a function, it is re-evaluated on every render.
+-- If a component is a table, it is static.
+
 ---@class tiny.statusline.Component.Opts
 ---@field val string
 ---@field hl? string
@@ -11,52 +16,88 @@
 ---@field rpad? integer
 ---@field optional? boolean
 
----@alias tiny.statusline.ComponentDefinition
----| tiny.statusline.Component
----| fun():tiny.statusline.Component
----| tiny.statusline.ComponentFactory
+---@alias tiny.statusline.Component.Provider fun():tiny.statusline.Component.Opts
 
--- TODO: Refactor this into it's own customisable library/plugin (partially addressed now it has an iffy setup function)
-
--- If a component is a function, it is re-evaluated on every render.
--- If a component is a table, it is static.
+---@alias tiny.statusline.Component.Source
+---| tiny.statusline.Component.Opts
+---| tiny.statusline.Component.Provider
 
 ---@class tiny.statusline.Component : tiny.statusline.Component.Opts
+---@field private _provider? tiny.statusline.Component.Provider
+---@field private _modifiers fun(component: tiny.statusline.Component)[]
 local Component = {}
 
----@param opts tiny.statusline.Component.Opts
+---@param source tiny.statusline.Component.Source
 ---@return tiny.statusline.Component
-function Component.new(opts)
-  return setmetatable(vim.tbl_extend("force", {}, opts), { __index = Component })
+function Component.new(source)
+  local provider
+  local opts
+
+  if type(source) == "function" then
+    provider = source
+    opts = { val = "" }
+  else
+    opts = source
+  end
+
+  ---@type tiny.statusline.Component
+  local this = vim.tbl_extend("force", {}, opts)
+  this._provider = provider
+  this._modifiers = {}
+
+  return setmetatable(this, { __index = Component })
+end
+
+
+---Modify a component.
+---@param fn fun(component: tiny.statusline.Component)
+---@return tiny.statusline.Component
+function Component:modify(fn)
+  if self._provider then
+    table.insert(self._modifiers, fn)
+  else
+    fn(self)
+  end
+  return self
 end
 
 ---@param hl string
+---@return tiny.statusline.Component
 function Component:set_hl(hl)
-  self.hl = hl
-  return self
+  return self:modify(function(c)
+    c.hl = hl
+  end)
 end
 
 ---@param n integer
+---@return tiny.statusline.Component
 function Component:set_lpad(n)
-  self.lpad = n
-  return self
+  return self:modify(function(c)
+    c.lpad = n
+  end)
 end
 
 ---@param n integer
+---@return tiny.statusline.Component
 function Component:set_rpad(n)
-  self.rpad = n
-  return self
+  return self:modify(function(c)
+    c.rpad = n
+  end)
 end
 
 ---@param optional boolean
+---@return tiny.statusline.Component
 function Component:set_optional(optional)
-  self.optional = optional
-  return self
+  return self:modify(function(c)
+    c.optional = optional
+  end)
 end
 
+---@return tiny.statusline.Component
 function Component:toggle_optional()
-  self.optional = self.optional and false or true
-  return self
+  return self:modify(function(c)
+    c.optional = not c.optional
+  end)
 end
 
 ---Sets `hl` to `StatusLineNC`.
@@ -67,64 +108,30 @@ function Component:to_inactive()
   return self:set_hl("StatusLineNC")
 end
 
----Modify a component.
----
----WARNING: This is an experimental feature.
----@param fn fun(component: tiny.statusline.Component)
----@return tiny.statusline.Component
----@private Experimental
-function Component:modify(fn)
-  fn(self)
-  return self
-end
+function Component:resolve()
+  if not self._provider then
+    return self
+  end
 
----@class tiny.statusline.ComponentFactory
----@field private factory fun(): tiny.statusline.Component
----@field private modifiers fun(component: tiny.statusline.Component)[]
-local ComponentFactory = {}
+  local opts = {}
 
----@param factory fun():tiny.statusline.Component
----@return tiny.statusline.ComponentFactory
-function ComponentFactory.new(factory)
-  return setmetatable({
-    factory = factory,
-    modifiers = {},
-  }, { __index = ComponentFactory, __metatable = "factory" })
-end
+  for k, v in pairs(self) do
+    if k ~= "_provider" and k ~= "_modifiers" then
+      opts[k] = v
+    end
+  end
 
----@param fn fun(component: tiny.statusline.Component)
----@return tiny.statusline.ComponentFactory
-function ComponentFactory:modify(fn)
-  table.insert(self.modifiers, fn)
-  return self
-end
+  ---@type tiny.statusline.Component.Opts
+  opts = vim.tbl_extend("force", opts, self._provider())
 
----@return tiny.statusline.Component
----@private
-function ComponentFactory:resolve()
-  local component = Component.new(self.factory())
+  local component = Component.new(opts)
 
-  for _, fn in ipairs(self.modifiers) do
+  for _, fn in ipairs(self._modifiers) do
     fn(component)
   end
 
   return component
 end
-
----@param hl string
----@return tiny.statusline.ComponentFactory
-function ComponentFactory:set_hl(hl)
-  return self:modify(function(c)
-    -- c.hl = hl
-    c:set_hl(hl)
-  end)
-end
-
----@return tiny.statusline.ComponentFactory
-function ComponentFactory:to_inactive()
-  return self:set_hl "StatusLineNC"
-end
-
 
 local M = {}
 
@@ -135,18 +142,13 @@ M.Component = Component
 -- TODO: Due to the padding, you can't really put some of these in certain orders. This needs to be fixed.
 M.components = {}
 
----@return tiny.statusline.ComponentFactory
-M.components.mode2 = function()
-  return ComponentFactory.new(M.components.mode())
-end
-
----@return fun():tiny.statusline.Component
 M.components.mode = function()
   -- TODO: Ensure that tiny.mode is available at this point.
   -- If it is not available, should we:
   --  a. error now
   --  b. return a default, error component
 
+  -- -- Would need to change to use new API
   -- return function()
   --   return Component.new {
   --     val = "INVALID MODE",
@@ -156,16 +158,32 @@ M.components.mode = function()
 
   local Mode = require "tiny.mode"
 
-  return function()
+  return Component.new(function()
     local mode = Mode.get_mode_info()
-    return Component.new {
+
+    return {
       val = mode.mode,
       hl = mode.hl,
       lpad = 1,
       rpad = 1,
     }
-  end
+  end)
 end
+
+-- ---@return fun():tiny.statusline.Component
+-- M.components.mode = function()
+--   local Mode = require "tiny.mode"
+--
+--   return function()
+--     local mode = Mode.get_mode_info()
+--     return Component.new {
+--       val = mode.mode,
+--       hl = mode.hl,
+--       lpad = 1,
+--       rpad = 1,
+--     }
+--   end
+-- end
 
 ---@return tiny.statusline.Component
 M.components.file = function()
@@ -266,32 +284,19 @@ local function is_active()
   return status_win == active_win
 end
 
----@param c tiny.statusline.ComponentDefinition
----@return tiny.statusline.Component
-local function resolve_component(c)
-  if getmetatable(c) == "factory" then
-    ---@cast c tiny.statusline.ComponentFactory
-    return c:resolve()
-  elseif type(c) == "function" then
-    return c()
-  end
-  ---@cast c tiny.statusline.Component
-  return c
-end
-
----@param css (tiny.statusline.ComponentDefinition)[][]
+---@param css (tiny.statusline.Component)[][]
 ---@return tiny.statusline.Component[][]
 local function resolve_components(css)
   return vim.iter(css):map(function(cs)
-    return vim.iter(cs):map(resolve_component):totable()
+    return vim.iter(cs):map(Component.resolve):totable()
   end):totable()
 end
 
 local Config = {
-  ---@type (tiny.statusline.ComponentDefinition)[][]
+  ---@type (tiny.statusline.Component)[][]
   active = {},
 
-  ---@type (tiny.statusline.ComponentDefinition)[][]
+  ---@type (tiny.statusline.Component)[][]
   inactive = {},
 }
 
@@ -302,8 +307,8 @@ end
 
 
 ---@class tiny.statusline.Opts
----@field active? (tiny.statusline.ComponentDefinition)[][]
----@field inactive? (tiny.statusline.ComponentDefinition)[][]
+---@field active? (tiny.statusline.Component)[][]
+---@field inactive? (tiny.statusline.Component)[][]
 
 ---@param opts tiny.statusline.Opts
 M.setup = function(opts)
