@@ -1,3 +1,4 @@
+---@class tiny.mode
 local M = {}
 
 ---@alias tiny.mode.Mode
@@ -103,6 +104,7 @@ function M.statusline_component()
   return Component.new { val = mode }:set_hl(hl):set_lpad(1):set_rpad(1)
 end
 
+---@return { mode: tiny.mode.Mode, hl: string }
 M.get_mode_info = function()
   local raw_mode = vim.api.nvim_get_mode().mode
   local mode = modes[raw_mode]
