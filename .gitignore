@@ -6,3 +6,5 @@ mise.local.toml
 .nvim/
 
 .lazydev_*
+
+.deps/
