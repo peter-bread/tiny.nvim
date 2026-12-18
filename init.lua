@@ -391,15 +391,15 @@ require "tiny.statusline" .setup {
     -- Left
     {
       components.mode(),
-      components.file(),
-      components.extra_file(),
-      components.exit_code(),
+      components.file():set_lpad(1),
+      components.extra_file():set_lpad(1),
+      components.exit_code():set_lpad(1),
     },
     -- Right
     {
-      components.diagnostics(),
-      components.ft(),
-      components.loc(),
+      components.diagnostics():set_rpad(1),
+      components.ft():set_rpad(1),
+      components.loc():set_rpad(1),
     },
   },
 
@@ -407,7 +407,7 @@ require "tiny.statusline" .setup {
     -- Left
     {
       components.inactive(),
-      components.file():to_inactive(),
+      components.file():set_lpad(1):to_inactive(),
     },
     -- Right
     {

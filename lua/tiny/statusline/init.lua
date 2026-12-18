@@ -192,7 +192,6 @@ end
 M.components.file = function()
   return Component.new {
     val = "%f",
-    lpad = 1,
   }
 end
 
@@ -200,7 +199,6 @@ end
 M.components.extra_file = function()
   return Component.new {
     val = "%h%w%m%r",
-    lpad = 1,
     optional = true,
   }
 end
@@ -211,7 +209,7 @@ end
 M.components.exit_code = function()
   return Component.new {
     val = "%{ v:lua.require('vim._core.util').term_exitcode() }",
-    lpad = 1, -- make this 0 to be like default
+    -- lpad = 1, -- make this 0 to be like default
     optional = true,
   }
 end
@@ -221,8 +219,8 @@ M.components.loc = function()
   return Component.new {
     -- val = "%l:%c | %P",
     val = "[%l:%c | %P]",
-    lpad = 1,
-    rpad = 1,
+    -- lpad = 1,
+    -- rpad = 1,
   }
 end
 
@@ -238,7 +236,6 @@ end
 M.components.ft = function()
   return Component.new {
     val = "%y",
-    lpad = 1,
   }
 end
 
