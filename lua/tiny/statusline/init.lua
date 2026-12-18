@@ -11,6 +11,11 @@
 ---@field rpad? integer
 ---@field optional? boolean
 
+---@alias tiny.statusline.ComponentDefinition
+---| tiny.statusline.Component
+---| fun():tiny.statusline.Component
+---| tiny.statusline.ComponentFactory
+
 -- TODO: Refactor this into it's own customisable library/plugin (partially addressed now it has an iffy setup function)
 
 -- If a component is a function, it is re-evaluated on every render.
@@ -73,6 +78,54 @@ function Component:modify(fn)
   return self
 end
 
+---@class tiny.statusline.ComponentFactory
+---@field private factory fun(): tiny.statusline.Component
+---@field private modifiers fun(component: tiny.statusline.Component)[]
+local ComponentFactory = {}
+
+---@param factory fun():tiny.statusline.Component
+---@return tiny.statusline.ComponentFactory
+function ComponentFactory.new(factory)
+  return setmetatable({
+    factory = factory,
+    modifiers = {},
+  }, { __index = ComponentFactory, __metatable = "factory" })
+end
+
+---@param fn fun(component: tiny.statusline.Component)
+---@return tiny.statusline.ComponentFactory
+function ComponentFactory:modify(fn)
+  table.insert(self.modifiers, fn)
+  return self
+end
+
+---@return tiny.statusline.Component
+---@private
+function ComponentFactory:resolve()
+  local component = Component.new(self.factory())
+
+  for _, fn in ipairs(self.modifiers) do
+    fn(component)
+  end
+
+  return component
+end
+
+---@param hl string
+---@return tiny.statusline.ComponentFactory
+function ComponentFactory:set_hl(hl)
+  return self:modify(function(c)
+    -- c.hl = hl
+    c:set_hl(hl)
+  end)
+end
+
+---@return tiny.statusline.ComponentFactory
+function ComponentFactory:to_inactive()
+  return self:set_hl "StatusLineNC"
+end
+
+
 local M = {}
 
 ---Component builder.
@@ -81,6 +134,11 @@ M.Component = Component
 ---Preset components
 -- TODO: Due to the padding, you can't really put some of these in certain orders. This needs to be fixed.
 M.components = {}
+
+---@return tiny.statusline.ComponentFactory
+M.components.mode2 = function()
+  return ComponentFactory.new(M.components.mode())
+end
 
 ---@return fun():tiny.statusline.Component
 M.components.mode = function()
@@ -208,16 +266,20 @@ local function is_active()
   return status_win == active_win
 end
 
----@param c tiny.statusline.Component | fun():tiny.statusline.Component
+---@param c tiny.statusline.ComponentDefinition
 ---@return tiny.statusline.Component
 local function resolve_component(c)
-  if type(c) == "function" then
+  if getmetatable(c) == "factory" then
+    ---@cast c tiny.statusline.ComponentFactory
+    return c:resolve()
+  elseif type(c) == "function" then
     return c()
   end
+  ---@cast c tiny.statusline.Component
   return c
 end
 
----@param css (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+---@param css (tiny.statusline.ComponentDefinition)[][]
 ---@return tiny.statusline.Component[][]
 local function resolve_components(css)
   return vim.iter(css):map(function(cs)
@@ -226,10 +288,10 @@ local function resolve_components(css)
 end
 
 local Config = {
-  ---@type (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+  ---@type (tiny.statusline.ComponentDefinition)[][]
   active = {},
 
-  ---@type (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+  ---@type (tiny.statusline.ComponentDefinition)[][]
   inactive = {},
 }
 
@@ -240,8 +302,8 @@ end
 
 
 ---@class tiny.statusline.Opts
----@field active? (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
----@field inactive? (tiny.statusline.Component | fun():tiny.statusline.Component)[][]
+---@field active? (tiny.statusline.ComponentDefinition)[][]
+---@field inactive? (tiny.statusline.ComponentDefinition)[][]
 
 ---@param opts tiny.statusline.Opts
 M.setup = function(opts)
