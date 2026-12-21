@@ -15,6 +15,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     env:
       NVIM_APPNAME: "tiny.nvim"
     strategy:
@@ -46,6 +47,7 @@ jobs:
 
   type-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     env:
       NVIM_APPNAME: "tiny.nvim"
       TINY_NVIM_CI: "1"
