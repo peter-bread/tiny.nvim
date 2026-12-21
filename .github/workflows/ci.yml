@@ -29,17 +29,10 @@ jobs:
       - name: Set XDG_CONFIG_HOME
         run: echo "XDG_CONFIG_HOME=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
 
-      # TODO: Extract this into its own action
-      - name: Install nvim
-        run: |
-          mkdir -p "$RUNNER_TEMP/nvim"
-          gh release download -R neovim/neovim "$NEOVIM_VERSION" -p "$NEOVIM_ASSET" --dir "$RUNNER_TEMP"
-          tar -xf "$RUNNER_TEMP/$NEOVIM_ASSET" -C "$RUNNER_TEMP/nvim" --strip-components=1
-          echo "$RUNNER_TEMP/nvim/bin" >> "$GITHUB_PATH"
-        env:
-          NEOVIM_VERSION: ${{ matrix.neovim-version }}
-          NEOVIM_ASSET: "nvim-linux-x86_64.tar.gz"
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Neovim ${{ matrix.neovim-version }}
+        uses: $/.github/actions/install-neovim
+        with:
+          version: ${{ matrix.neovim-version }}
 
       - name: Print neovim version
         run: nvim -V1 -v
@@ -68,7 +61,8 @@ jobs:
       - name: Setup PATH
         run: mkdir -p "$HOME/.local/bin"
 
-      - uses: $/.github/actions/install-neovim
+      - name: Install Neovim ${{ matrix.neovim-version }}
+        uses: $/.github/actions/install-neovim
         with:
           version: ${{ matrix.neovim-version }}
 
