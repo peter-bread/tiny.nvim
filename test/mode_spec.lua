@@ -19,13 +19,17 @@ t.before_each(function()
   end)
 end)
 
+---@return { hl: string, mode: tiny.mode.Mode }
+local function get_mode_info()
+  return n.exec_lua(function()
+    local Mode = require "tiny.mode"
+    return Mode.get_mode_info()
+  end)
+end
+
 describe("tiny.mode", function()
   it("get_mode_info works in normal mode", function()
-    local mode = n.exec_lua(function()
-      local Mode = require "tiny.mode"
-      return Mode.get_mode_info()
-    end)
-
+    local mode = get_mode_info()
     t.eq("normal", mode.mode)
   end)
 
@@ -36,10 +40,7 @@ describe("tiny.mode", function()
     -- Verify that Neovim actually entered insert mode.
     t.eq("i", n.eval("mode(1)"))
 
-    local mode = n.exec_lua(function()
-      local Mode = require "tiny.mode"
-      return Mode.get_mode_info()
-    end)
+    local mode = get_mode_info()
 
     t.eq("insert", mode.mode)
 
