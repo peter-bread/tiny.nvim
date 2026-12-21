@@ -117,8 +117,8 @@ local plugins = {
       -- local theme = wave.theme
       -- local palette = wave.palette
 
-      ---@diagnostic disable-next-line
-      require "kanagawa" .setup {
+      ---@diagnostic disable-next-line: missing-fields
+      require "kanagawa" .setup { ---@as KanagawaConfig
         colors = {
           theme = {
             all = { ui = { bg_gutter = "none" } },
@@ -269,8 +269,7 @@ require "tiny.pack" .setup(plugins, { do_init = true, do_config = true })
 
 -- 3.b. oil.nvim (file explorer) ---------------------------------------------------------------------------------------
 
----@diagnostic disable-next-line
-require "oil" .setup {
+require "oil" .setup { ---@as oil.SetupOpts
   columns = {
     "icon",
     "permissions",
