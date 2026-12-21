@@ -1,0 +1,375 @@
+#!/usr/bin/env -S nvim -l
+
+local cwd = assert(vim.uv.cwd())
+
+local TIMEOUT_MS = 30 * 1000
+
+local EXIT = {
+  SUCCESS = 0,
+  FAILURE = 1,
+  USAGE = 2,
+  TIMEOUT = 124,
+  INTERRUPTED = 130,
+}
+
+---@type integer?
+local generated_fd
+
+---@type string?
+local generated_emmyrc
+
+---@class scripts.CheckOpts
+---@field dir string
+---@field ignore? string[]
+
+---@type table<string, scripts.CheckOpts>
+local Checks = {
+  ---Check source files, i.e. everything actually used by the Neovim config/plugins.
+  src = {
+    dir = ".",
+    ignore = {
+      "test/**",
+      ".deps/**",
+      "scripts/**",
+    },
+  },
+
+  ---Check tests.
+  test = {
+    dir = "./test",
+  },
+
+  ---Check utilities.
+  scripts = {
+    dir = "./scripts",
+  },
+}
+
+-- Explicit order for the default checks.
+local DefaultChecks = { "src", "test", "scripts" }
+
+-- GitHub Actions gets structured annotations instead of terminal output.
+-- Can also be overridden with EMMYLUA_OUTPUT_FORMAT=text|github.
+local output_format = vim.env.EMMYLUA_OUTPUT_FORMAT
+
+if not output_format or output_format == "" then
+  output_format = vim.env.GITHUB_ACTIONS == "true" and "github" or "text"
+end
+
+assert(
+  output_format == "text" or output_format == "github",
+  "unsupported output format: " .. output_format
+)
+
+---@return string
+local function usage()
+  return table.concat({
+    "Usage: nvim -l scripts/emmylua.lua [check ...]",
+    "",
+    "Checks:",
+    "  src       Check source files",
+    "  test      Check tests",
+    "  scripts   Check utility scripts",
+    "",
+    "When no checks are specified, all checks are run.",
+    "",
+    "Options:",
+    "  -h, --help   Show this help message",
+  }, "\n")
+end
+
+---@param args string[]
+---@return string[]?, string?
+local function get_checks(args)
+  if #args == 1 and (args[1] == "-h" or args[1] == "--help") then
+    return nil, "help"
+  end
+
+  local selected = {}
+  local seen = {}
+
+  if #args == 0 then
+    return vim.deepcopy(DefaultChecks)
+  end
+
+  for _, name in ipairs(args) do
+    if not Checks[name] then
+      return nil, "unknown check: " .. name
+    end
+
+    if not seen[name] then
+      seen[name] = true
+      table.insert(selected, name)
+    end
+  end
+
+  return selected
+end
+
+local function cleanup()
+  if generated_fd then
+    pcall(vim.uv.fs_close, generated_fd)
+    generated_fd = nil
+  end
+
+  if generated_emmyrc then
+    pcall(vim.uv.fs_unlink, generated_emmyrc)
+    generated_emmyrc = nil
+  end
+end
+
+local function generate_emmylua_config()
+  local config_path = vim.fs.joinpath(cwd, ".emmyrc3.json")
+
+  local file = assert(io.open(config_path, "r"))
+  local json = file:read("*a")
+  assert(file:close())
+
+  local config = vim.json.decode(json)
+
+  assert(
+    type(config.workspace) == "table"
+      and type(config.workspace.library) == "table",
+    "invalid .emmyrc3.json: workspace.library must be a table"
+  )
+
+  -- Extend the library with runtime files, removing duplicates and $VIMRUNTIME.
+  local library = {}
+  local seen = {}
+
+  local function add_library(path)
+    assert(type(path) == "string", "invalid workspace.library entry")
+
+    if path ~= "$VIMRUNTIME" and not seen[path] then
+      seen[path] = true
+      table.insert(library, path)
+    end
+  end
+
+  for _, path in ipairs(config.workspace.library) do
+    add_library(path)
+  end
+
+  for _, path in ipairs(vim.api.nvim_get_runtime_file("", true)) do
+    add_library(path)
+  end
+
+  config.workspace.library = library
+
+  local data = vim.json.encode(config)
+
+  -- Create a temporary configuration file.
+  local fd, path = vim.uv.fs_mkstemp(
+    vim.fs.joinpath(cwd, ".emmyrc.generated.json.XXXXXXXX")
+  )
+
+  if not fd then
+    error("failed to create temporary config: " .. tostring(path))
+  end
+
+  generated_fd = fd
+  generated_emmyrc = path
+
+  -- Handle partial writes.
+  local offset = 0
+
+  while offset < #data do
+    local written, err = vim.uv.fs_write(
+      fd,
+      data:sub(offset + 1),
+      offset
+    )
+
+    if not written then
+      error("failed to write temporary config: " .. tostring(err))
+    end
+
+    if written == 0 then
+      error("failed to write temporary config: zero bytes written")
+    end
+
+    offset = offset + written
+  end
+
+  assert(vim.uv.fs_close(fd))
+  generated_fd = nil
+end
+
+---@param opts scripts.CheckOpts
+---@param output { stdout: table, stderr: table }
+---@return integer
+local function emmylua_check(opts, output)
+  local command = {
+    "emmylua_check",
+    opts.dir,
+    "-c",
+    assert(generated_emmyrc),
+  }
+
+  if opts.ignore and #opts.ignore > 0 then
+    table.insert(command, "-i")
+    table.insert(command, table.concat(opts.ignore, ","))
+  end
+
+  if output_format == "github" then
+    vim.list_extend(command, { "-f", "github" })
+  end
+
+  return vim.fn.jobstart(command, {
+    cwd = cwd,
+
+    -- Use a PTY locally to preserve terminal colours.
+    -- GitHub annotations do not require a terminal.
+    pty = output_format == "text",
+
+    stdout_buffered = true,
+    stderr_buffered = true,
+
+    on_stdout = function(_, data)
+      if data then
+        vim.list_extend(output.stdout, data)
+      end
+    end,
+
+    on_stderr = function(_, data)
+      if data then
+        vim.list_extend(output.stderr, data)
+      end
+    end,
+  })
+end
+
+---@param output table
+---@return string
+local function collect_output(output)
+  local stdout = table.concat(output.stdout, "\n")
+  local stderr = table.concat(output.stderr, "\n")
+
+  if stdout == "" then
+    return stderr
+  end
+
+  if stderr == "" then
+    return stdout
+  end
+
+  return stdout .. "\n" .. stderr
+end
+
+---@param name string
+---@return { output: string, code: integer }
+local function run_check(name)
+  ---@type { stdout: table, stderr: table }
+  local output = {
+    stdout = {},
+    stderr = {},
+  }
+
+  local job = emmylua_check(Checks[name], output)
+
+  if job <= 0 then
+    return {
+      output = "failed to start emmylua_check (job ID: " .. job .. ")",
+      code = EXIT.FAILURE,
+    }
+  end
+
+  local code = vim.fn.jobwait({ job }, TIMEOUT_MS)[1] ---@as integer
+
+  local JOB_TIMEOUT = -1
+  local JOB_INTERRUPTED = -2
+  local JOB_INVALID = -3
+
+  if code == JOB_TIMEOUT then
+    -- Timeout: terminate the process and wait for cleanup.
+    vim.fn.jobstop(job)
+    vim.fn.jobwait({ job })
+
+    return {
+      output = collect_output(output) .. "\nerror: check timed out",
+      code = EXIT.TIMEOUT,
+    }
+  end
+
+  if code == JOB_INTERRUPTED then
+    -- Interrupted.
+    vim.fn.jobstop(job)
+    vim.fn.jobwait({ job })
+
+    return {
+      output = collect_output(output) .. "\nerror: check interrupted",
+      code = EXIT.INTERRUPTED,
+    }
+  end
+
+  if code == JOB_INVALID then
+    return {
+      output = collect_output(output) .. "\nerror: invalid job ID",
+      code = EXIT.FAILURE,
+    }
+  end
+
+  return {
+    output = collect_output(output),
+    code = code,
+  }
+end
+
+local function run()
+  local args = {}
+
+  for i = 1, #arg do
+    table.insert(args, arg[i])
+  end
+
+  local checks, err = get_checks(args)
+
+  if err == "help" then
+    print(usage())
+    return EXIT.SUCCESS
+  end
+
+  if not checks then
+    io.stderr:write("error: ", err --[[@as string]], "\n\n", usage(), "\n")
+    io.stderr:flush()
+    return EXIT.USAGE
+  end
+
+  generate_emmylua_config()
+
+  local exit_code = 0
+
+  for _, name in ipairs(checks) do
+    local result = run_check(name)
+
+    if result.output ~= "" then
+      io.stdout:write(result.output)
+
+      if result.output:sub(-1) ~= "\n" then
+        io.stdout:write("\n")
+      end
+
+      io.stdout:flush()
+    end
+
+    -- Run every selected check, even if an earlier one failed.
+    if result.code ~= 0 then
+      exit_code = EXIT.FAILURE
+    end
+  end
+
+  return exit_code
+end
+
+local ok, result = xpcall(run, debug.traceback)
+
+cleanup()
+
+if not ok then
+  io.stderr:write("emmylua_check runner failed\n\n")
+  io.stderr:write(result, "\n")
+  io.stderr:flush()
+  os.exit(1)
+end
+
+os.exit(result)
