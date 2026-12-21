@@ -25,9 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # TODO: Extract this into its own action
       - name: Set XDG_CONFIG_HOME
         run: echo "XDG_CONFIG_HOME=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
 
+      # TODO: Extract this into its own action
       - name: Install nvim
         run: |
           mkdir -p "$RUNNER_TEMP/nvim"
@@ -38,15 +40,6 @@ jobs:
           NEOVIM_VERSION: ${{ matrix.neovim-version }}
           NEOVIM_ASSET: "nvim-linux-x86_64.tar.gz"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # - name: Setup PATH
-      #   run: mkdir -p "$HOME/.local/bin"
-      #
-      # - name: Install nvim
-      #   uses: rhysd/action-setup-vim@6bdd3f21930f4d3603cae241f2addd0df566dad8 # v1.6.2
-      #   with:
-      #     neovim: true
-      #     version: ${{ matrix.neovim-version }}
 
       - name: Print neovim version
         run: nvim -V1 -v
@@ -75,11 +68,16 @@ jobs:
       - name: Setup PATH
         run: mkdir -p "$HOME/.local/bin"
 
-      - name: Install nvim
-        uses: rhysd/action-setup-vim@6bdd3f21930f4d3603cae241f2addd0df566dad8 # v1.6.2
+        # TODO: Replace with custom action (see above)
+      # - name: Install nvim
+      #   uses: rhysd/action-setup-vim@6bdd3f21930f4d3603cae241f2addd0df566dad8 # v1.6.2
+      #   with:
+      #     neovim: true
+      #     version: ${{ matrix.neovim-version }}
+      - uses: $/.github/actions/install-neovim
         with:
-          neovim: true
           version: ${{ matrix.neovim-version }}
+          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Print neovim version
         run: nvim -V1 -v

@@ -1,0 +1,25 @@
+---
+name: Install Neovim
+description: Installs Neovim
+inputs:
+  version:
+    description: "Git ref"
+    required: true
+    default: master
+  token:
+    description: "Token for GH CLI"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Make dir
+      run: |
+        mkdir -p "$RUNNER_TEMP/nvim"
+        gh release download -R neovim/neovim "$NEOVIM_VERSION" -p "$NEOVIM_ASSET" --dir "$RUNNER_TEMP"
+        tar -xf "$RUNNER_TEMP/$NEOVIM_ASSET" -C "$RUNNER_TEMP/nvim" --strip-components=1
+        echo "$RUNNER_TEMP/nvim/bin" >> "$GITHUB_PATH"
+      env:
+        NEOVIM_VERSION: ${{ inputs.version }}
+        NEOVIM_ASSET: "nvim-linux-x86_64.tar.gz"
+        GH_TOKEN: ${{ inputs.token }}
+      shell: bash
