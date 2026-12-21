@@ -8,6 +8,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      NVIM_APPNAME: "tiny.nvim"
+    strategy:
+      fail-fast: false
+      matrix:
+        neovim-version: [stable, nightly]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set XDG_CONFIG_HOME
+        run: echo "XDG_CONFIG_HOME=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
+
+      - name: Setup PATH
+        run: mkdir -p "$HOME/.local/bin"
+
+      - name: Install nvim
+        uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.neovim-version }}
+
+      - name: Print neovim version
+        run: nvim -V1 -v
+
+      - name: Run tests for Neovim ${{ matrix.neovim-version }}
+        run: make test
+        env:
+          NVIM_TEST_VERSION: ${{ matrix.neovim-version }}
+
   type-check:
     runs-on: ubuntu-latest
     env:
