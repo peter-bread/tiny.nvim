@@ -161,20 +161,10 @@ M.Component = Component
 M.components = {}
 
 M.components.mode = function()
-  -- TODO: Ensure that tiny.mode is available at this point.
-  -- If it is not available, should we:
-  --  a. error now
-  --  b. return a default, error component
-
-  -- -- Would need to change to use new API
-  -- return function()
-  --   return Component.new {
-  --     val = "INVALID MODE",
-  --     hl = "ErrorMsg",
-  --   }
-  -- end
-
-  local Mode = require "tiny.mode"
+  local ok, Mode = pcall(require, "tiny.mode")
+  if not ok then
+    return Component.new { val = "" }
+  end
 
   return Component.new(function()
     local mode = Mode.get_mode_info()
