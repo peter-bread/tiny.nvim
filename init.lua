@@ -320,7 +320,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- TODO: Perhaps add a mechanism to opt-in to the Neovim config, e.g. an
 -- environment variable, file marker etc. Then in cases where there is no
 -- config file and no opt-in, nothing will be used.
-vim.lsp.config("emmylua_ls", {
+vim.lsp.config("emmylua_ls", { ---@as vim.lsp.Config
   on_init = function(client)
     -- If the workspace has its own emmylua_ls/lua_ls config file, defer to it.
     if client.workspace_folders then
@@ -334,6 +334,7 @@ vim.lsp.config("emmylua_ls", {
       end
     end
   end,
+  ---@type lspconfig.settings.emmylua_ls
   settings = {
     emmylua = {
       runtime = { version = "LuaJIT" },
