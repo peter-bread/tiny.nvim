@@ -58,9 +58,6 @@ jobs:
       - name: Set XDG_CONFIG_HOME
         run: echo "XDG_CONFIG_HOME=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
 
-      - name: Setup PATH
-        run: mkdir -p "$HOME/.local/bin"
-
       - name: Install Neovim ${{ matrix.neovim-version }}
         uses: $/.github/actions/install-neovim
         with:
@@ -71,9 +68,10 @@ jobs:
 
       - name: Install emmylua_check
         run: |
-          gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET"
-          tar -xf "$EMMYLUA_ASSET"
-          mv ./emmylua_check "$HOME/.local/bin"
+          mkdir -p "$RUNNER_TEMP/emmylua/bin"
+          gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET" --dir "$RUNNER_TEMP"
+          tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
+          echo "$RUNNER_TEMP/emmylua/bin" >> "$GITHUB_PATH"
         env:
           EMMYLUA_VERSION: "0.25.1"
           EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
