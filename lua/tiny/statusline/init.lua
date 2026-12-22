@@ -18,13 +18,15 @@
 
 ---@alias tiny.statusline.Component.Provider fun():tiny.statusline.Component.Opts
 
+---@alias tiny.statusline.Component.Modifier fun(component: tiny.statusline.Component)
+
 ---@alias tiny.statusline.Component.Source
 ---| tiny.statusline.Component.Opts
 ---| tiny.statusline.Component.Provider
 
 ---@class tiny.statusline.Component.Internal
 ---@field provider? tiny.statusline.Component.Provider
----@field modifiers fun(component: tiny.statusline.Component)[]
+---@field modifiers tiny.statusline.Component.Modifier[]
 
 ---@class tiny.statusline.Component : tiny.statusline.Component.Opts
 ---@field private _opts tiny.statusline.Component.Opts
@@ -65,7 +67,7 @@ end
 
 
 ---Modify a component.
----@param fn fun(component: tiny.statusline.Component)
+---@param fn tiny.statusline.Component.Modifier
 ---@return tiny.statusline.Component
 function Component:modify(fn)
   if self._internal.provider then
