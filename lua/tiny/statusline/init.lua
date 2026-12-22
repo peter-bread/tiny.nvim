@@ -142,13 +142,10 @@ function Component:resolve()
     internal.provider()
   )
 
-  local component = Component.new(opts)
-
-  for _, fn in ipairs(internal.modifiers) do
-    fn(component)
-  end
-
-  return component
+  return vim.iter(internal.modifiers):fold(Component.new(opts), function(acc, modifier)
+    modifier(acc)
+    return acc
+  end)
 end
 
 ---@class tiny.statusline
