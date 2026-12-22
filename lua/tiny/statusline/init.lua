@@ -155,7 +155,6 @@ local M = {}
 M.Component = Component
 
 ---Preset components
--- TODO: Due to the padding, you can't really put some of these in certain orders. This needs to be fixed.
 -- ---@type table<string, fun(...):tiny.statusline.Component>
 M.components = {}
 
