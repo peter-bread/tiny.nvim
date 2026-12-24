@@ -45,14 +45,38 @@ jobs:
         env:
           NVIM_TEST_VERSION: ${{ matrix.neovim-version }}
 
+  prepare-emmylua:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      EMMYLUA_VERSION: "0.25.1"
+      EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
+    outputs:
+      cache-key: ${{ steps.emmylua-cache.outputs.cache-primary-key }}
+    steps:
+      - name: Cache emmylua_check
+        id: emmylua-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/emmylua/bin
+          key: emmylua-${{ runner.os }}-${{ runner.arch }}-${{ env.EMMYLUA_VERSION }}-${{ env.EMMYLUA_ASSET }}
+
+      - name: Install emmylua_check
+        if: steps.emmylua-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/emmylua/bin"
+          gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET" --dir "$RUNNER_TEMP"
+          tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   type-check:
+    needs: prepare-emmylua
     runs-on: ubuntu-latest
     timeout-minutes: 2
     env:
       NVIM_APPNAME: "tiny.nvim"
       TINY_NVIM_CI: "1"
-      EMMYLUA_VERSION: "0.25.1"
-      EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
     strategy:
       fail-fast: false
       matrix:
@@ -71,35 +95,14 @@ jobs:
       - name: Print neovim version
         run: nvim -V1 -v
 
-      - name: Cache emmylua_check
-        id: emmylua-cache
-        uses: actions/cache@v6
+      - name: Restore emmylua_check
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/emmylua/bin
-          key: emmylua-${{ runner.os }}-${{ runner.arch }}-${{ env.EMMYLUA_VERSION }}-${{ env.EMMYLUA_ASSET }}
-
-      - name: Install emmylua_check
-        if: steps.emmylua-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p "$RUNNER_TEMP/emmylua/bin"
-          gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET" --dir "$RUNNER_TEMP"
-          tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          key: ${{ needs.prepare-emmylua.outputs.cache-key }}
 
       - name: Add emmylua_check to PATH
         run: echo "$RUNNER_TEMP/emmylua/bin" >> "$GITHUB_PATH"
-
-      # - name: Install emmylua_check
-      #   run: |
-      #     mkdir -p "$RUNNER_TEMP/emmylua/bin"
-      #     gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET" --dir "$RUNNER_TEMP"
-      #     tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
-      #     echo "$RUNNER_TEMP/emmylua/bin" >> "$GITHUB_PATH"
-      #   env:
-      #     EMMYLUA_VERSION: "0.25.1"
-      #     EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
-      #     GH_TOKEN: ${{ github.token }}
 
       - name: Print emmylua_check version
         run: emmylua_check -V
