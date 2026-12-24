@@ -54,9 +54,9 @@ jobs:
     outputs:
       cache-key: ${{ steps.emmylua-cache.outputs.cache-primary-key }}
     steps:
-      - name: Cache emmylua_check
+      - name: Restore emmylua_check cache
         id: emmylua-cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/emmylua/bin
           key: emmylua-${{ runner.os }}-${{ runner.arch }}-${{ env.EMMYLUA_VERSION }}-${{ env.EMMYLUA_ASSET }}
@@ -69,6 +69,38 @@ jobs:
           tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
         env:
           GH_TOKEN: ${{ github.token }}
+
+      - name: Save emmylua_check cache
+        if: steps.emmylua-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/emmylua/bin
+          key: ${{ steps.emmylua-cache.outputs.cache-primary-key }}
+
+  # prepare-emmylua:
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 2
+  #   env:
+  #     EMMYLUA_VERSION: "0.25.1"
+  #     EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
+  #   outputs:
+  #     cache-key: ${{ steps.emmylua-cache.outputs.cache-primary-key }}
+  #   steps:
+  #     - name: Cache emmylua_check
+  #       id: emmylua-cache
+  #       uses: actions/cache@v6
+  #       with:
+  #         path: ${{ runner.temp }}/emmylua/bin
+  #         key: emmylua-${{ runner.os }}-${{ runner.arch }}-${{ env.EMMYLUA_VERSION }}-${{ env.EMMYLUA_ASSET }}
+  #
+  #     - name: Install emmylua_check
+  #       if: steps.emmylua-cache.outputs.cache-hit != 'true'
+  #       run: |
+  #         mkdir -p "$RUNNER_TEMP/emmylua/bin"
+  #         gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET" --dir "$RUNNER_TEMP"
+  #         tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
 
   type-check:
     needs: prepare-emmylua
