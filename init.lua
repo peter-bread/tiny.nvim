@@ -249,7 +249,11 @@ local plugins = {
         graph_style = "kitty",
       }
     end,
-  }
+  },
+
+  -- Better matching (using %)
+  "github:andymass/vim-matchup",
+
 }
 
 if vim.env.TINY_NVIM_CI == "1" then
