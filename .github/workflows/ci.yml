@@ -3,13 +3,84 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
-
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  type-check:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      NVIM_APPNAME: "tiny.nvim"
+    strategy:
+      fail-fast: false
+      matrix:
+        neovim-version: [stable, nightly]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # TODO: Extract this into its own action
+      - name: Set XDG_CONFIG_HOME
+        run: echo "XDG_CONFIG_HOME=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
+
+      - name: Install Neovim ${{ matrix.neovim-version }}
+        uses: $/.github/actions/install-neovim
+        with:
+          version: ${{ matrix.neovim-version }}
+
+      - name: Print neovim version
+        run: nvim -V1 -v
+
+      - name: Run tests for Neovim ${{ matrix.neovim-version }}
+        run: make test
+        env:
+          NVIM_TEST_VERSION: ${{ matrix.neovim-version }}
+
+  prepare-emmylua:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      EMMYLUA_VERSION: "0.25.1"
+      EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
+    outputs:
+      cache-key: ${{ steps.emmylua-cache.outputs.cache-primary-key }}
+    steps:
+      - name: Restore emmylua_check cache
+        id: emmylua-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/emmylua/bin
+          key: emmylua-${{ runner.os }}-${{ runner.arch }}-${{ env.EMMYLUA_VERSION }}-${{ env.EMMYLUA_ASSET }}
+
+      - name: Install emmylua_check
+        if: steps.emmylua-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/emmylua/bin"
+          gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET" --dir "$RUNNER_TEMP"
+          tar -xf "$RUNNER_TEMP/$EMMYLUA_ASSET" -C "$RUNNER_TEMP/emmylua/bin"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Save emmylua_check cache
+        if: steps.emmylua-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/emmylua/bin
+          key: ${{ steps.emmylua-cache.outputs.cache-primary-key }}
+
+  type-check:
+    needs: prepare-emmylua
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
     env:
       NVIM_APPNAME: "tiny.nvim"
       TINY_NVIM_CI: "1"
@@ -18,32 +89,27 @@ jobs:
       matrix:
         neovim-version: [stable, nightly]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set XDG_CONFIG_HOME
         run: echo "XDG_CONFIG_HOME=$(dirname "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
 
-      - name: Setup PATH
-        run: mkdir -p "$HOME/.local/bin"
-
-      - name: Install nvim
-        uses: rhysd/action-setup-vim@v1
+      - name: Install Neovim ${{ matrix.neovim-version }}
+        uses: $/.github/actions/install-neovim
         with:
-          neovim: true
           version: ${{ matrix.neovim-version }}
 
       - name: Print neovim version
         run: nvim -V1 -v
 
-      - name: Install emmylua_check
-        run: |
-          gh release download -R EmmyLuaLs/emmylua-analyzer-rust "$EMMYLUA_VERSION" -p "$EMMYLUA_ASSET"
-          tar -xf "$EMMYLUA_ASSET"
-          mv ./emmylua_check "$HOME/.local/bin"
-        env:
-          EMMYLUA_VERSION: "0.25.1"
-          EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Restore emmylua_check
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/emmylua/bin
+          key: ${{ needs.prepare-emmylua.outputs.cache-key }}
+
+      - name: Add emmylua_check to PATH
+        run: echo "$RUNNER_TEMP/emmylua/bin" >> "$GITHUB_PATH"
 
       - name: Print emmylua_check version
         run: emmylua_check -V
@@ -52,4 +118,4 @@ jobs:
         run: nvim --headless +qa
 
       - name: Type check
-        run: ./scripts/type-check.sh
+        run: ./scripts/type-check.lua

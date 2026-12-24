@@ -117,8 +117,8 @@ local plugins = {
       -- local theme = wave.theme
       -- local palette = wave.palette
 
-      ---@diagnostic disable-next-line
-      require "kanagawa" .setup {
+      ---@diagnostic disable-next-line: missing-fields
+      require "kanagawa" .setup { ---@as KanagawaConfig
         colors = {
           theme = {
             all = { ui = { bg_gutter = "none" } },
@@ -269,8 +269,7 @@ require "tiny.pack" .setup(plugins, { do_init = true, do_config = true })
 
 -- 3.b. oil.nvim (file explorer) ---------------------------------------------------------------------------------------
 
----@diagnostic disable-next-line
-require "oil" .setup {
+require "oil" .setup { ---@as oil.SetupOpts
   columns = {
     "icon",
     "permissions",
@@ -321,7 +320,7 @@ vim.api.nvim_create_autocmd("FileType", {
 -- TODO: Perhaps add a mechanism to opt-in to the Neovim config, e.g. an
 -- environment variable, file marker etc. Then in cases where there is no
 -- config file and no opt-in, nothing will be used.
-vim.lsp.config("emmylua_ls", {
+vim.lsp.config("emmylua_ls", { ---@as vim.lsp.Config
   on_init = function(client)
     -- If the workspace has its own emmylua_ls/lua_ls config file, defer to it.
     if client.workspace_folders then
@@ -335,6 +334,7 @@ vim.lsp.config("emmylua_ls", {
       end
     end
   end,
+  ---@type lspconfig.settings.emmylua_ls
   settings = {
     emmylua = {
       runtime = { version = "LuaJIT" },
@@ -391,15 +391,15 @@ require "tiny.statusline" .setup {
     -- Left
     {
       components.mode(),
-      components.file(),
-      components.extra_file(),
-      components.exit_code(),
+      components.file():set_lpad(1),
+      components.extra_file():set_lpad(1),
+      components.exit_code():set_lpad(1),
     },
     -- Right
     {
-      components.diagnostics(),
-      components.ft(),
-      components.loc(),
+      components.diagnostics():set_rpad(1),
+      components.ft():set_rpad(1),
+      components.loc():set_rpad(1),
     },
   },
 
@@ -407,7 +407,7 @@ require "tiny.statusline" .setup {
     -- Left
     {
       components.inactive(),
-      components.file():to_inactive(),
+      components.file():set_lpad(1):to_inactive(),
     },
     -- Right
     {

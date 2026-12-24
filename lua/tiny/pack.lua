@@ -166,8 +166,6 @@ end
 function M.config(specs)
   vim.validate("specs", specs, vim.islist)
 
-  ---@diagnostic disable-next-line: access-invisible I think emmylua is getting confused.
-  -- Related? https://github.com/EmmyLuaLs/emmylua-analyzer-rust/issues/1244
   vim.iter(specs):each(function(spec)
     if spec.config and type(spec.config) == "function" then
       spec.config()
@@ -271,7 +269,6 @@ function M.setup(plugins, opts)
   local specs = resolve_specs(plugins, config.host_prefixes)
 
   if config.do_init then
-    ---@diagnostic disable-next-line: access-invisible I think emmylua is getting confused.
     vim.iter(specs):each(function(spec)
       if spec.init and type(spec.init) == "function" then
         spec.init()
