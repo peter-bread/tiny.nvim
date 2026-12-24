@@ -78,7 +78,7 @@ jobs:
         env:
           EMMYLUA_VERSION: "0.25.1"
           EMMYLUA_ASSET: "emmylua_check-linux-x64-glibc.2.17.tar.gz"
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
 
       - name: Print emmylua_check version
         run: emmylua_check -V
